@@ -64,27 +64,19 @@
 
 ### 转换逻辑（摘要）
 
-正向——把超胞 FC2 按 \((\kappa,R)\) 约化到原胞：
+正向——把超胞 FC2 按 (κ, R) 约化到原胞：
 
-\[
-\Phi_{\alpha\beta}(\kappa,\kappa';R)
-=
-\Phi^{\rm sc}\big((0\kappa),(R\kappa')\big)
-\times
-\frac{(1/13.60569)}{(1/0.529177)^2}
-\]
+```text
+Φ_{αβ}(κ, κ′; R) = Φ_sc((0κ), (Rκ′)) × (1/13.60569) / (1/0.529177)²
+```
 
-反向——同一映射展开为完整超胞 \(N\times N\) 矩阵：
+反向——同一映射展开为完整超胞 N×N 矩阵：
 
-\[
-\Phi^{\rm sc}\big((0\kappa),(R\kappa')\big)
-=
-\Phi_{\alpha\beta}(\kappa,\kappa';R)
-\times
-\frac{13.60569}{(0.529177)^2}
-\]
+```text
+Φ_sc((0κ), (Rκ′)) = Φ_{αβ}(κ, κ′; R) × 13.60569 / (0.529177)²
+```
 
-- `Φ` 不含质量；质量只在 phonopy / matdyn 构造 \(D(q)\) 时引入。
+- `Φ` 不含质量；质量只在 phonopy / matdyn 构造 `D(q)` 时引入。
 - ifc2 表头中的 ε∞、Born 有效电荷只用于 matdyn 的 NAC，**原样透传**（正向），不写进 FC2（反向）；短程格式转换本身对应 `lrigid=F` 的物理内容。
 - 点群无关的格式映射；超胞原子排序由 Hermiticity 自动判别，也可手动指定。
 - 正向 `enforceAsr` 只改每个 κ 的 `R=0` on-site 3×3 块：`Φ(κ,κ;0) -= Σ_{κ',R} Φ(κ,κ';R)`，使声学和规则严格成立。
@@ -174,27 +166,19 @@ A bundled synthetic sample (2 atoms × 2×2×2) is available on the page for a q
 
 ### Conversion logic (short)
 
-Forward — reduce supercell FC2 to primitive cells \((\kappa,R)\):
+Forward — reduce supercell FC2 to primitive cells (κ, R):
 
-\[
-\Phi_{\alpha\beta}(\kappa,\kappa';R)
-=
-\Phi^{\rm sc}\big((0\kappa),(R\kappa')\big)
-\times
-\frac{(1/13.60569)}{(1/0.529177)^2}
-\]
+```text
+Φ_{αβ}(κ, κ′; R) = Φ_sc((0κ), (Rκ′)) × (1/13.60569) / (1/0.529177)²
+```
 
-Reverse — expand the same mapping into the full \(N\times N\) supercell:
+Reverse — expand the same mapping into the full N×N supercell:
 
-\[
-\Phi^{\rm sc}\big((0\kappa),(R\kappa')\big)
-=
-\Phi_{\alpha\beta}(\kappa,\kappa';R)
-\times
-\frac{13.60569}{(0.529177)^2}
-\]
+```text
+Φ_sc((0κ), (Rκ′)) = Φ_{αβ}(κ, κ′; R) × 13.60569 / (0.529177)²
+```
 
-- Masses are **not** folded into \(\Phi\); they enter only when building \(D(q)\) (phonopy / matdyn).
+- Masses are **not** folded into `Φ`; they enter only when building `D(q)` (phonopy / matdyn).
 - ε∞ and Born effective charges in the ifc2 header are passed through for matdyn NAC (forward) and are not written into FC2 (reverse); the short-range format conversion corresponds to the `lrigid=F` physical content.
 - Point-group-independent format mapping; supercell atom ordering is detected by Hermiticity and can be fixed manually.
 - Forward `enforceAsr` only modifies the `R=0` on-site 3×3 block for each κ: `Φ(κ,κ;0) -= Σ_{κ',R} Φ(κ,κ';R)`, making the acoustic sum rule exact.
