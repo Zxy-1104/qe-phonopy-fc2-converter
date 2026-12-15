@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IFC2 → FC2 转换器 · QE → phonopy</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <nav class="topnav" aria-label="转换方向">
+      <a href="index.html">FC2 → IFC2</a>
+      <a class="active" href="ifc2_to_fc2.html">IFC2 → FC2</a>
+    </nav>
+
+    <header class="site">
+      <div>
+        <h1>IFC2 <span>→</span> FC2 转换器</h1>
+        <div class="sub">
+          将 Quantum ESPRESSO ifc2 / q2r 实空间力常数（<code>.fc</code>）
+          反推为 phonopy 超胞文本格式 <code>FORCE_CONSTANTS</code>（FC2）。
+        </div>
+      </div>
+      <div class="badge">Ry/bohr² → eV/Å² · basis-outer · Hermiticity 自检</div>
+    </header>
+
+    <section class="theory">
+      <h2>反向转换逻辑（物理）</h2>
+      <p>
+        正向（FC2 → IFC2）把超胞原子对约化成 (κ, κ′; R)。本页面是它的
+        <strong>逆操作</strong>：读入完整 ifc2（表头 + n1 n2 n3 + 全部力常数块），
+        按指标映射展开为超胞 <code>N×N</code> 块，并做反向单位换算。
+      </p>
+      <div class="formula">Φ_sc( (0,κ), (R,κ′) )_{αβ}
+  = Φ_ifc2_{αβ}(κ,κ′;R) × (Ry/bohr² → eV/Å²)
+  = Φ_ifc2 × 13.60569 × (1/0.529177)²   ≈ × 48.5868</div>
+      <p>
+        超胞原子数 N = nat × n1 × n2 × n3。
+        默认按 phonopy 常用 <strong>basis-outer</strong> 排序：
+        <code>idx = s·(n1 n2 n3) + l0 + n1·l1 + n1 n2·l2 + 1</code>（1-based），
+        R 网格下标 <code>1 → R=0</code>。也可选择 cell-outer，或让程序按 Hermiticity 自动判断。
+      </p>
+      <div class="pipeline">
+        <div class="pipe-step"><div class="n">01</div><div class="t">解析 ifc2</div><div class="d">表头 + 3×3×nat×nat 块</div></div>
+        <div class="pipe-step"><div class="n">02</div><div class="t">检查成对对称</div><div class="d">识别 basis-outer / cell-outer</div></div>
+        <div class="pipe-step"><div class="n">03</div><div class="t">展开超胞</div><div class="d">(κ,κ′,R) → (I,J)</div></div>
+        <div class="pipe-step"><div class="n">04</div><div class="t">单位换算</div><div class="d">Ry/bohr² → eV/Å²，写出 FC2</div></div>
+      </div>
+      <div class="note-box">
+        说明：ifc2 表头中的 ε∞ / Born 有效电荷（<code>lrigid=T</code>）只用于 matdyn 的 NAC，
+        不会、也不应该写进 phonopy 的短程 FC2。若需对比 <code>lrigid=T</code> 的 matdyn 结果，
+        需另行加入长程库仑/NAC；格式转换本身对应短程力常数（对照时 matdyn 用 <code>lrigid=F</code>）。
+      </div>
+    </section>
+
+    <div class="grid">
+      <section class="panel" id="ifc2Panel">
+        <h3>① ifc2 文件接口</h3>
+        <div class="hint">
+          上传<strong>完整 ifc2 文件</strong>（含表头、可选 Z*/ε、<code>n1 n2 n3</code> 与全部力常数块）。
+          数据量大，仅支持文件上传。
+        </div>
+        <div class="file-row">
+          <label class="file-btn">
+            选择 ifc2 / .fc 文件
+            <input type="file" id="ifc2File" accept=".fc,.ifc2,.txt,.dat,*" />
+          </label>
+          <span class="file-name" id="fileName">未选择</span>
+        </div>
+        <label class="field-label">解析摘要 / 预览（只读）</label>
+        <textarea id="metaOut" readonly placeholder="上传后显示 nat、mesh、块数…"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn ghost" id="btnSample">载入合成示例 ifc2</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>② 转换选项</h3>
+        <div class="hint">
+          ifc2 中的 <code>n1 n2 n3</code> 直接决定超胞尺寸，无需手动填写。
+          原子排序默认 auto（按 Hermiticity 选择）；若输出 FC2 需固定排序可手动选。
+        </div>
+        <div class="controls">
+          <div>
+            <label class="field-label" for="convSelect">输出 FC2 原子排序</label>
+            <select id="convSelect">
+              <option value="auto" selected>auto（按 Hermiticity）</option>
+              <option value="basis-outer">basis-outer（推荐）</option>
+              <option value="cell-outer">cell-outer</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="unitFactor">单位因子 Ry/bohr² → eV/Å²</label>
+            <input type="text" id="unitFactor" value="48.586812146141085" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="btnConvert" disabled>执行转换</button>
+          <button type="button" class="btn" id="btnDownload" disabled>下载 FORCE_CONSTANTS</button>
+          <button type="button" class="btn ghost" id="btnClear">清空</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="status" id="statusSection">
+      <h3>转换状态</h3>
+      <div class="kpis" id="kpis">
+        <div class="kpi"><div class="k">超胞原子 N</div><div class="v" id="kpiN">—</div></div>
+        <div class="kpi"><div class="k">nat / mesh</div><div class="v" id="kpiNat">—</div></div>
+        <div class="kpi"><div class="k">排序</div><div class="v" id="kpiConv">—</div></div>
+        <div class="kpi"><div class="k">Herm 误差</div><div class="v" id="kpiHerm">—</div></div>
+        <div class="kpi"><div class="k">max |ASR|</div><div class="v" id="kpiAsr">—</div></div>
+        <div class="kpi"><div class="k">输出行数</div><div class="v" id="kpiLines">—</div></div>
+        <div class="kpi"><div class="k">lrigid</div><div class="v" id="kpiZ">—</div></div>
+        <div class="kpi"><div class="k">耗时</div><div class="v" id="kpiTime">—</div></div>
+      </div>
+      <div class="log" id="log">就绪：上传完整 ifc2，或点「载入合成示例」。</div>
+    </section>
+
+    <section class="panel" style="margin-top:16px">
+      <h3>FC2 输出预览</h3>
+      <div class="hint">完整文件请点「下载 FORCE_CONSTANTS」。预览仅显示开头若干行。</div>
+      <textarea id="outputPreview" readonly spellcheck="false"></textarea>
+    </section>
+
+    <div class="format-cards">
+      <div class="card">
+        <h3>ifc2 输入（QE）</h3>
+        <pre>ntyp nat ibrav celldm(1:6)
+物种 / 原子行
+T/F  (+ ε∞, Z*)
+n1 n2 n3
+a b s s'
+R1 R2 R3  value
+…  Φ_{αβ}(κ,κ′;R)  单位 Ry/bohr²</pre>
+      </div>
+      <div class="card">
+        <h3>FC2 输出（phonopy 文本）</h3>
+        <pre>N  N          # N = nat × n1 n2 n3
+1 1
+  3×3 矩阵 (eV/Å²)
+1 2
+  …
+N N
+  …</pre>
+      </div>
+    </div>
+
+    <footer class="site">
+      本地纯前端 · 不上传数据 · 适用于 QE ifc2 → phonopy FORCE_CONSTANTS<br />
+      正向转换见 <a href="index.html">FC2 → IFC2</a>
+    </footer>
+  </div>
+  <script src="ifc2_to_fc2.js"></script>
+  <script src="ifc2_to_fc2_app.js"></script>
+</body>
+</html>

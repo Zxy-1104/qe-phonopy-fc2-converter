@@ -250,6 +250,7 @@ textarea#headerInput {
 }
 
 textarea#fc2Meta,
+textarea#metaOut,
 textarea#outputPreview {
   min-height: 120px;
   resize: vertical;
@@ -494,4 +495,53 @@ footer.site {
   color: var(--ink-dim);
   font-size: 12px;
   text-align: center;
+}
+
+/* Direction switch / navigation */
+.topnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.topnav a {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+.topnav a:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.topnav a.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: #eaf7ff;
+}
+.note-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  font-size: 12.5px;
+}
+
+footer.site a,
+.sub a {
+  color: var(--accent);
+  text-decoration: none;
+}
+footer.site a:hover,
+.sub a:hover {
+  text-decoration: underline;
 }

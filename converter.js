@@ -28,7 +28,7 @@
     let flag = null;
     if (idx < lines.length) {
       const f = lines[idx].trim().toUpperCase();
-      if (f === "T" || f === "F" || f === ".TRUE." || f === ".FALSE.") {
+      if (f === "T" || f === "F" || f.startsWith(".T") || f.startsWith(".F")) {
         flag = f === "T" || f.startsWith(".T");
         idx += 1;
       }
@@ -66,6 +66,7 @@
     if (!Number.isFinite(n1) || n1 < 1) throw new Error("FC2 首行无法解析原子数");
     if (n1 !== n2) throw new Error(`FC2 首行两维不一致：${n1} vs ${n2}`);
     const n = n1;
+    if (n >= 1000000) throw new Error(`FC2 原子数过大（${n}），无法用数字键索引`);
     const fc = new Map();
     i += 1;
     let parsed = 0;
@@ -81,18 +82,23 @@
         i += 1;
         continue;
       }
+      if (ia < 1 || ia > n || ib < 1 || ib > n) {
+        throw new Error(`FC2 原子对下标越界：${ia} ${ib}（N=${n}）`);
+      }
       if (i + 3 >= lines.length) throw new Error(`FC2 在原子对 ${ia}-${ib} 处截断`);
+      const key = ia * 1e6 + ib;
+      if (fc.has(key)) throw new Error(`FC2 原子对重复出现：${ia} ${ib}`);
       const mat = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (let r = 0; r < 3; r++) {
         const row = lines[i + 1 + r].trim().split(/\s+/).map(Number);
-        if (row.length < 3 || row.some((x) => !Number.isFinite(x))) {
+        if (row.length < 3 || row.slice(0, 3).some((x) => !Number.isFinite(x))) {
           throw new Error(`FC2 矩阵行无效：原子对 ${ia}-${ib} 第 ${r + 1} 行`);
         }
         mat[r * 3] = row[0];
         mat[r * 3 + 1] = row[1];
         mat[r * 3 + 2] = row[2];
       }
-      fc.set(ia * 1e6 + ib, mat);
+      fc.set(key, mat);
       parsed += 1;
       i += 4;
     }
@@ -280,6 +286,9 @@
     }
 
     if (opts.enforceAsr) {
+      // QE asr='simple': Phi(s,s,R=0) -= sum_{sp,R} Phi(s,sp,R)
+      // only the on-site R=0 block is modified → sum rule holds exactly.
+      // (Do not Hermitize afterwards in the same pass: that would reintroduce ASR error.)
       for (let a = 0; a < 3; a++) {
         for (let b = 0; b < 3; b++) {
           for (let s = 0; s < nat; s++) {
@@ -288,9 +297,7 @@
               const arr = Phi[a][b][s][sp];
               for (let c = 0; c < arr.length; c++) tot += arr[c];
             }
-            const corr = tot / nat;
-            const diag = Phi[a][b][s][s];
-            for (let c = 0; c < diag.length; c++) diag[c] -= corr;
+            Phi[a][b][s][s][0] -= tot;
           }
         }
       }
@@ -365,9 +372,9 @@
     };
   }
 
-  function generateSyntheticFc2({ nat = 2, dims = [2, 2, 2], kOnsite = 8.0, kOff = -1.0, seed = 42 }) {
-    // Build Hermitian real-space IFCs that satisfy ASR by construction, then unfold to FC2.
-    // Atom order: basis-outer (s*ncell + l0 + n1*l1 + n1*n2*l2).
+  function generateSyntheticFc2({ nat = 2, dims = [2, 2, 2], kOnsite = 8.0, kOff = -1.0, seed = 42 } = {}) {
+    // Build Hermitian real-space IFCs satisfying ASR, then unfold to the FULL N×N
+    // supercell FC2 (every I,J pair, basis-outer ordering) via translational symmetry.
     const [n1, n2, n3] = dims;
     const ncell = n1 * n2 * n3;
     const N = nat * ncell;
@@ -376,6 +383,9 @@
       st = (st * 1664525 + 1013904223) >>> 0;
       return st / 4294967296 - 0.5;
     };
+    const neg = (x, n) => (n - x) % n;
+    const cellOf = (l0, l1, l2) => l0 + n1 * l1 + n1 * n2 * l2;
+    const keyOf = (s, l0, l1, l2) => ((s * n1 + l0) * n2 + l1) * n3 + l2;
 
     const Phi = [];
     for (let a = 0; a < 3; a++) {
@@ -391,28 +401,36 @@
       }
     }
 
-    const cellOf = (l0, l1, l2) => l0 + n1 * l1 + n1 * n2 * l2;
-    const negMod = (x, n) => (n - x) % n;
-    const isHome = (l0, l1, l2) => l0 === 0 && l1 === 0 && l2 === 0;
+    // Symmetric 3×3 random block (symmetric blocks keep Hermiticity and make
+    // the ASR row-sum matrix symmetric, so the on-site correction stays Hermitian).
+    const symBlock = (scale) => {
+      const a00 = scale * (0.80 + 0.20 * rnd());
+      const a11 = scale * (0.80 + 0.20 * rnd());
+      const a22 = scale * (0.80 + 0.20 * rnd());
+      const a01 = scale * 0.15 * rnd();
+      const a02 = scale * 0.12 * rnd();
+      const a12 = scale * 0.14 * rnd();
+      return [a00, a01, a02, a01, a11, a12, a02, a12, a22];
+    };
 
-    // Random Hermitian part on ALL bonds except on-site diagonal (s,s,R=0)
-    for (let a = 0; a < 3; a++) {
-      for (let b = a; b < 3; b++) {
-        for (let s = 0; s < nat; s++) {
-          for (let sp = 0; sp < nat; sp++) {
-            for (let l0 = 0; l0 < n1; l0++) {
-              for (let l1 = 0; l1 < n2; l1++) {
-                for (let l2 = 0; l2 < n3; l2++) {
-                  if (s === sp && isHome(l0, l1, l2)) continue;
-                  const c = cellOf(l0, l1, l2);
-                  const cn = cellOf(negMod(l0, n1), negMod(l1, n2), negMod(l2, n3));
-                  // skip if we already wrote the pair (visit each unordered pair once)
-                  const v = kOff * (0.3 + 0.7 * rnd()) * (s === sp ? 1 : 0.55);
-                  // isotropic + small anisotropy
-                  const aniso = a === b ? 1.0 : 0.15 * rnd();
-                  const val = v * aniso;
-                  Phi[a][b][s][sp][c] = val;
-                  Phi[b][a][sp][s][cn] = val;
+    // Fill all off-site / inter-basis bonds once per Hermitian pair.
+    for (let s = 0; s < nat; s++) {
+      for (let sp = 0; sp < nat; sp++) {
+        for (let l0 = 0; l0 < n1; l0++) {
+          for (let l1 = 0; l1 < n2; l1++) {
+            for (let l2 = 0; l2 < n3; l2++) {
+              if (s === sp && l0 === 0 && l1 === 0 && l2 === 0) continue;
+              const nl0 = neg(l0, n1), nl1 = neg(l1, n2), nl2 = neg(l2, n3);
+              if (keyOf(s, l0, l1, l2) > keyOf(sp, nl0, nl1, nl2)) continue;
+              const cell = cellOf(l0, l1, l2);
+              const cneg = cellOf(nl0, nl1, nl2);
+              const scale = kOff * (0.25 + 0.55 * Math.abs(rnd() * 2));
+              const M = symBlock(scale);
+              for (let a = 0; a < 3; a++) {
+                for (let b = 0; b < 3; b++) {
+                  const v = M[a * 3 + b];
+                  Phi[a][b][s][sp][cell] = v;
+                  Phi[b][a][sp][s][cneg] = v;
                 }
               }
             }
@@ -421,35 +439,18 @@
       }
     }
 
-    // On-site: start from kOnsite, then subtract ASR residual from Phi(s,s,R=0)
+    // On-site R=0 blocks: strong positive definite-ish random symmetric matrices.
     for (let s = 0; s < nat; s++) {
       for (let a = 0; a < 3; a++) {
-        Phi[a][a][s][s][0] += kOnsite * (1 + 0.02 * rnd());
-      }
-    }
-    for (let a = 0; a < 3; a++) {
-      for (let b = 0; b < 3; b++) {
-        for (let s = 0; s < nat; s++) {
-          let tot = 0;
-          for (let sp = 0; sp < nat; sp++) {
-            const arr = Phi[a][b][s][sp];
-            for (let c = 0; c < ncell; c++) tot += arr[c];
-          }
-          Phi[a][b][s][s][0] -= tot;
+        for (let b = a; b < 3; b++) {
+          const add = a === b ? kOnsite * (1.0 + 0.02 * rnd()) : 0.01 * kOnsite * rnd();
+          Phi[a][b][s][s][0] += add;
+          if (a !== b) Phi[b][a][s][s][0] += add;
         }
       }
     }
-    // Re-symmetrize on-site (ASR residual may have broken Herm on the diagonal block)
-    for (let a = 0; a < 3; a++) {
-      for (let b = a; b < 3; b++) {
-        for (let s = 0; s < nat; s++) {
-          const v = 0.5 * (Phi[a][b][s][s][0] + Phi[b][a][s][s][0]);
-          Phi[a][b][s][s][0] = v;
-          Phi[b][a][s][s][0] = v;
-        }
-      }
-    }
-    // One more ASR pass (Herm-preserving by applying equal correction to both (a,b) and (b,a))
+
+    // Enforce acoustic sum rule exactly: modify only the on-site R=0 block.
     for (let s = 0; s < nat; s++) {
       for (let a = 0; a < 3; a++) {
         for (let b = 0; b < 3; b++) {
@@ -459,43 +460,39 @@
             for (let c = 0; c < ncell; c++) tot += arr[c];
           }
           Phi[a][b][s][s][0] -= tot;
-          // keep Herm on-site
-          Phi[b][a][s][s][0] = Phi[a][b][s][s][0];
         }
       }
     }
 
-    // Unfold to supercell FC2 (basis-outer)
-    const idx = (l0, l1, l2, s) => s * ncell + cellOf(l0, l1, l2) + 1;
-    const H = new Float64Array(N * 3 * N * 3);
+    // Unfold to the full N×N supercell FC2 (basis-outer ordering).
+    const atoms = [];
     for (let s = 0; s < nat; s++) {
-      const ia = idx(0, 0, 0, s);
-      for (let sp = 0; sp < nat; sp++) {
-        for (let l0 = 0; l0 < n1; l0++) {
-          for (let l1 = 0; l1 < n2; l1++) {
-            for (let l2 = 0; l2 < n3; l2++) {
-              const jb = idx(l0, l1, l2, sp);
-              const cell = cellOf(l0, l1, l2);
-              for (let a = 0; a < 3; a++) {
-                for (let b = 0; b < 3; b++) {
-                  H[((ia - 1) * 3 + a) * N * 3 + ((jb - 1) * 3 + b)] = Phi[a][b][s][sp][cell];
-                }
-              }
-            }
+      for (let l2 = 0; l2 < n3; l2++) {
+        for (let l1 = 0; l1 < n2; l1++) {
+          for (let l0 = 0; l0 < n1; l0++) {
+            atoms.push([s, l0, l1, l2]);
           }
         }
       }
     }
+    if (atoms.length !== N) throw new Error("synthetic atom list mismatch");
 
     const lines = [`${N}  ${N}`];
-    for (let i = 1; i <= N; i++) {
-      for (let j = 1; j <= N; j++) {
-        lines.push(`${i} ${j}`);
+    for (let ii = 0; ii < N; ii++) {
+      const [si, i0, i1, i2] = atoms[ii];
+      for (let jj = 0; jj < N; jj++) {
+        const [sj, j0, j1, j2] = atoms[jj];
+        const r0 = (((j0 - i0) % n1) + n1) % n1;
+        const r1 = (((j1 - i1) % n2) + n2) % n2;
+        const r2 = (((j2 - i2) % n3) + n3) % n3;
+        const cell = cellOf(r0, r1, r2);
+        lines.push(`${ii + 1} ${jj + 1}`);
         for (let a = 0; a < 3; a++) {
-          const row = [0, 1, 2].map(
-            (b) => H[((i - 1) * 3 + a) * N * 3 + ((j - 1) * 3 + b)]
-          );
-          lines.push(row.map((x) => x.toFixed(15).padStart(22)).join(""));
+          const row = [];
+          for (let b = 0; b < 3; b++) {
+            row.push(Phi[a][b][si][sj][cell].toFixed(15).padStart(22));
+          }
+          lines.push(row.join(" "));
         }
       }
     }

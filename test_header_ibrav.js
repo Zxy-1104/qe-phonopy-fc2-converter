@@ -34,7 +34,6 @@ assert(h2.hasZ === true, "GaN T");
 assert(h2.nat === 4, "GaN nat=4");
 // 1 + 2 species + 4 atoms + T + 3 eps + 4*(1+3) born = 1+2+4+1+3+16 = 27
 assert(h2.headerLines.length === 27, "GaN header line count 27, got " + h2.headerLines.length);
-assert(!h2.headerLines.some((l) => /6\.43/.test(l) && /0\.000/.test(l) && l.trim().split(/\s+/).length === 3 && false), "skip");
 
 // Full convert with Ta header + synthetic FC2
 const syn = api.generateSyntheticFc2({ nat: 2, dims: [2, 2, 2] });
@@ -48,5 +47,25 @@ assert(outLines[5].trim().toUpperCase() === "F" || outLines[5].includes("F"), "o
 const after = outLines.slice(6, 9).map((l) => l.trim());
 console.log("lines after F:", after);
 assert(after[0].split(/\s+/).slice(0, 3).join(" ") === "2 2 2", "mesh right after F");
+
+
+// 4) synthetic FC2 is a complete, translation-invariant N×N matrix
+const synFull = api.generateSyntheticFc2({ nat: 2, dims: [2, 2, 2] });
+const parsedSyn = api.parseFc2(synFull.text);
+assert(parsedSyn.fc.size === 16 * 16, "synthetic FC2 has full 16×16 blocks");
+assert(parsedSyn.fc.get(2 * 1e6 + 2)[4] !== 0, "non-home supercell row is populated");
+
+// 5) enforceAsr corrects a deliberate ASR drift on the R=0 diagonal block
+const lines = synFull.text.split("\n");
+const blk = lines.findIndex((l, k) => k > 0 && l.trim() === "1 1");
+const row = lines[blk + 1].trim().split(/\s+/).map(Number);
+row[0] += 0.05;
+lines[blk + 1] = row.map((x) => x.toFixed(15).padStart(22)).join(" ");
+const drifted = lines.join("\n");
+const rNoAsr = api.convert(drifted, api.SAMPLE_HEADER_2ATOM, { dims: [2, 2, 2], enforceAsr: false });
+const rAsr = api.convert(drifted, api.SAMPLE_HEADER_2ATOM, { dims: [2, 2, 2], enforceAsr: true });
+assert(rNoAsr.info.maxAsr > 1e-4, "deliberate ASR drift detected without correction");
+assert(rAsr.info.maxAsr < 1e-12, "enforceAsr removes ASR drift");
+assert(rAsr.info.hermiticityError < 1e-12, "enforceAsr preserves Hermiticity");
 
 console.log(process.exitCode ? "TESTS FAILED" : "ALL TESTS PASSED");

@@ -8,6 +8,10 @@
 </head>
 <body>
   <div class="wrap">
+    <nav class="topnav" aria-label="转换方向">
+      <a class="active" href="index.html">FC2 → IFC2</a>
+      <a href="ifc2_to_fc2.html">IFC2 → FC2</a>
+    </nav>
     <header class="site">
       <div>
         <h1>FC2 <span>→</span> IFC2 转换器</h1>
@@ -126,7 +130,7 @@
         </div>
       </div>
       <div class="checks">
-        <label><input type="checkbox" id="asrCheck" /> 强制声学和规则（ASR）修正对角块</label>
+        <label><input type="checkbox" id="asrCheck" /> 强制声学和规则（ASR，simple：只改对角 R=0 使 Σ<sub>κ′,R</sub>Φ(κ,κ′;R)=0）</label>
       </div>
       <div class="btn-row">
         <button type="button" class="btn primary" id="btnConvert" disabled>执行转换</button>
@@ -186,7 +190,8 @@
     </div>
 
     <footer class="site">
-      本地纯前端计算 · 不上传数据 · 适用于 phonopy FORCE_CONSTANTS / phono3py FORCE_CONSTANTS_2ND → QE ifc2
+      本地纯前端计算 · 不上传数据 · 适用于 phonopy FORCE_CONSTANTS / phono3py FORCE_CONSTANTS_2ND → QE ifc2<br />
+      反向转换见 <a href="ifc2_to_fc2.html">IFC2 → FC2</a>
     </footer>
   </div>
 
