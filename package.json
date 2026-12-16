@@ -1,0 +1,45 @@
+{
+  "name": "qe-phonopy-fc2-converter",
+  "version": "2.0.0",
+  "description": "Bidirectional converter between Quantum ESPRESSO ifc2 and phonopy FC2 force-constant formats (browser + CLI).",
+  "license": "MIT",
+  "main": "core.js",
+  "bin": {
+    "qe-fc2-convert": "cli.js"
+  },
+  "files": [
+    "core.js",
+    "converter.js",
+    "ifc2_to_fc2.js",
+    "cli.js",
+    "index.html",
+    "ifc2_to_fc2.html",
+    "app.js",
+    "ifc2_to_fc2_app.js",
+    "i18n.js",
+    "worker.js",
+    "styles.css",
+    "samples",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "samples": "node scripts/make_samples.js",
+    "bench": "node bench/benchmark.js",
+    "validate:physics": "python validation/validate_physics.py",
+    "serve": "node scripts/serve.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "eslint": "^9.15.0",
+    "prettier": "^3.3.3"
+  }
+}

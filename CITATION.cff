@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this tool in your research, please cite it using these metadata."
+type: software
+title: "qe-phonopy-fc2-converter"
+abstract: "Bidirectional converter between Quantum ESPRESSO ifc2 and phonopy FC2 force-constant formats, available as a browser tool and a command-line utility."
+version: 2.0.0
+date-released: 2026-12-16
+license: MIT
+repository-code: "https://github.com/Zxy-1104/qe-phonopy-fc2-converter"
+url: "https://zxy-1104.github.io/qe-phonopy-fc2-converter/"
+keywords:
+  - phonopy
+  - Quantum ESPRESSO
+  - force constants
+  - ifc2
+  - lattice dynamics
+authors:
+  - name: "Zxy-1104"
+    alias: "Zxy-1104"
+    website: "https://github.com/Zxy-1104"

@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a parsing, conversion, UI, or CLI problem
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please remove private or large research data; a minimal synthetic snippet is ideal.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Include the exact error code/message and line number if available.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Input snippet, commands, or steps (e.g. which button was clicked).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: e.g. 2.0.0 or commit hash
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      multiple: true
+      options:
+        - Browser (online GitHub Pages)
+        - Browser (local file://)
+        - CLI (Node.js)
+        - Python validation
+  - type: input
+    id: node
+    attributes:
+      label: Node.js / browser version
+      placeholder: e.g. Node 22.23.0 / Chrome 131

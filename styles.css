@@ -515,7 +515,10 @@ footer.site {
   text-decoration: none;
   font-size: 12.5px;
   font-weight: 600;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
 }
 .topnav a:hover {
   border-color: var(--accent);
@@ -544,4 +547,94 @@ footer.site a,
 footer.site a:hover,
 .sub a:hover {
   text-decoration: underline;
+}
+
+/* ---- v2 additions: language toggle, drop zone, samples, warnings ---- */
+.nav-spacer {
+  flex: 1 1 auto;
+}
+.lang-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-panel);
+  color: var(--ink-muted);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--sans);
+}
+.lang-btn:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-inset);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.dropzone.dragover {
+  border-color: var(--accent);
+  background: rgba(61, 184, 255, 0.08);
+}
+.drop-hint {
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+.file-btn.small {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.sample-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+}
+.sample-links a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.sample-links a:hover {
+  text-decoration: underline;
+}
+button.btn.danger {
+  border-color: var(--err);
+  color: var(--err);
+}
+[hidden] {
+  display: none !important;
+}
+.asr-method {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.asr-method select {
+  width: auto;
+  min-width: 240px;
+  padding: 6px 8px;
+}
+textarea#headerInput {
+  min-height: 220px;
+}
+@media (max-width: 700px) {
+  .asr-method {
+    width: 100%;
+  }
+  .asr-method select {
+    flex: 1;
+    min-width: 0;
+  }
 }

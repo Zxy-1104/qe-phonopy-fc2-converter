@@ -1,169 +1,298 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FC2 → IFC2 转换器 · phonopy ⇄ QE</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div class="wrap">
-    <nav class="topnav" aria-label="转换方向">
-      <a class="active" href="index.html">FC2 → IFC2</a>
-      <a href="ifc2_to_fc2.html">IFC2 → FC2</a>
-    </nav>
-    <header class="site">
-      <div>
-        <h1>FC2 <span>→</span> IFC2 转换器</h1>
-        <div class="sub">
-          将 phonopy / 有限差分的超胞二阶力常数（FORCE_CONSTANTS_2ND）
-          约化为 Quantum ESPRESSO DFPT 实空间力常数（ifc2 / .fc）格式。
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'none'; img-src 'self' data:; base-uri 'self'; form-action 'none'"
+    />
+    <meta
+      name="description"
+      content="Convert phonopy FC2 / FORCE_CONSTANTS to Quantum ESPRESSO ifc2 (.fc) locally in the browser."
+    />
+    <title data-i18n="fwd.title">FC2 → IFC2 转换器 · phonopy ⇄ Quantum ESPRESSO</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="topnav" data-i18n-aria="nav.aria" aria-label="转换方向">
+        <a class="active" href="index.html" data-i18n="nav.fwd">FC2 → IFC2</a>
+        <a href="ifc2_to_fc2.html" data-i18n="nav.rev">IFC2 → FC2</a>
+        <span class="nav-spacer"></span>
+        <button type="button" class="lang-btn" id="langToggle" aria-label="切换到英文">EN</button>
+      </nav>
+      <header class="site">
+        <div>
+          <h1 data-i18n-html="fwd.h1">FC2 <span>→</span> IFC2 转换器</h1>
+          <div class="sub" data-i18n="fwd.sub">
+            将 phonopy / 有限差分的超胞二阶力常数（FORCE_CONSTANTS_2ND） 约化为 Quantum ESPRESSO
+            DFPT 实空间力常数（ifc2 / .fc）格式。
+          </div>
         </div>
-      </div>
-      <div class="badge">Ry/bohr² · basis-outer · Hermiticity 自检</div>
-    </header>
+        <div class="badge" data-i18n="fwd.badge">Ry/bohr² · Hermiticity 自检 · 本地计算</div>
+      </header>
 
-    <section class="theory">
-      <h2>转换逻辑（物理）</h2>
-      <p>
-        <strong>FC2</strong>（phonopy 文本格式）存的是<strong>超胞原子对</strong>之间的 3×3 力常数矩阵
-        <code>Φ<sub>αβ</sub>(I, J)</code>，共 <code>N×N</code> 块，单位通常为
-        <code>eV/Å²</code>。<strong>IFC2</strong>（QE q2r / matdyn 的 <code>.fc</code>）存的是
-        <strong>原胞基元原子</strong>在格矢 <code>R</code> 上的力常数
-        <code>Φ<sub>αβ</sub>(κ, κ′; R)</code>，单位为 <code>Ry/bohr²</code>。
-      </p>
-      <p>
-        转换的物理本质是<strong>晶体平移对称性约化</strong>：把超胞中每一对原子
-        分解为「基元指标 + 胞平移」，再按格矢归并。对基元原子 κ 固定在原点胞、
-        κ′ 位于胞 R 的情形，有
-      </p>
-      <div class="formula">Φ<sub>αβ</sub>(κ, κ′; R) = Φ<sub>αβ</sub>( 超胞原子(0,κ), 超胞原子(R,κ′) ) × (eV/Å² → Ry/bohr²)</div>
-      <p>
-        单位换算因子（CODATA）：
-        <code>(1/13.60569) / (1/0.529177)² ≈ 0.020582</code>。
-        无需再乘质量——两种格式都是能量对位移的二阶导，质量在声子求解时才引入。
-      </p>
-      <p>
-        <strong>对称性约束</strong>用于校验与自动识别原子排序，而不是凭空生成数据：
-        Hessian 对称性 <code>Φ<sub>αβ</sub>(κ,κ′;R) = Φ<sub>βα</sub>(κ′,κ;−R)</code>，
-        以及声学和规则 <code>Σ<sub>κ′,R</sub> Φ(κ,κ′;R) = 0</code>。
-        工具会比较两种常见超胞原子排序（basis-outer / cell-outer），取 Hermiticity 误差更小者。
-      </p>
-      <div class="pipeline">
-        <div class="pipe-step">
-          <div class="n">01</div>
-          <div class="t">解析 FC2</div>
-          <div class="d">读入 N×N 的 3×3 矩阵块</div>
+      <section class="theory">
+        <h2 data-i18n="fwd.theory.h">转换逻辑（物理）</h2>
+        <p data-i18n-html="fwd.theory.p1">
+          <strong>FC2</strong>（phonopy 文本格式）存的是<strong>超胞原子对</strong>之间的 3×3
+          力常数矩阵 <code>Φ<sub>αβ</sub>(I, J)</code>，共 <code>N×N</code> 块，单位通常为
+          <code>eV/Å²</code>。<strong>IFC2</strong>（QE q2r / matdyn 的 <code>.fc</code>）存的是
+          <strong>原胞基元原子</strong>在格矢 <code>R</code> 上的力常数
+          <code>Φ<sub>αβ</sub>(κ, κ′; R)</code>，单位为 <code>Ry/bohr²</code>。
+        </p>
+        <p data-i18n-html="fwd.theory.p2">
+          转换的物理本质是<strong>晶体平移对称性约化</strong>：把超胞中每一对原子 分解为「基元指标 +
+          胞平移」，再按格矢归并。对基元原子 κ 固定在原点胞、 κ′ 位于胞 R 的情形，有
+        </p>
+        <div class="formula" data-i18n-html="fwd.theory.formula">
+          Φ<sub>αβ</sub>(κ, κ′; R) = Φ<sub>αβ</sub>( 超胞原子(0,κ), 超胞原子(R,κ′) ) × (eV/Å² →
+          Ry/bohr²)
         </div>
-        <div class="pipe-step">
-          <div class="n">02</div>
-          <div class="t">识别超胞</div>
-          <div class="d">由 N/nat 分解 n1×n2×n3</div>
+        <p data-i18n-html="fwd.theory.p3">
+          单位换算因子（CODATA 2018）：
+          <code>(1/13.605693122994) / (1/0.529177210903)² ≈ 0.0205817166</code>。
+          无需再乘质量——两种格式都是能量对位移的二阶导，质量在声子求解时才引入。
+        </p>
+        <p data-i18n-html="fwd.theory.p4">
+          <strong>对称性约束</strong>用于校验与自动识别原子排序，而不是凭空生成数据： Hessian 对称性
+          <code>Φ<sub>αβ</sub>(κ,κ′;R) = Φ<sub>βα</sub>(κ′,κ;−R)</code>， 以及声学和规则
+          <code>Σ<sub>κ′,R</sub> Φ(κ,κ′;R) = 0</code>。 工具会比较两种常见超胞原子排序（basis-outer
+          / cell-outer），取 Hermiticity 误差更小者，并在置信度低时给出警告。
+        </p>
+        <div class="pipeline">
+          <div class="pipe-step">
+            <div class="n">01</div>
+            <div class="t" data-i18n="fwd.pipe.1t">解析 FC2</div>
+            <div class="d" data-i18n="fwd.pipe.1d">读入 N×N 的 3×3 矩阵块</div>
+          </div>
+          <div class="pipe-step">
+            <div class="n">02</div>
+            <div class="t" data-i18n="fwd.pipe.2t">识别超胞</div>
+            <div class="d" data-i18n="fwd.pipe.2d">由 N/nat 分解 n1×n2×n3</div>
+          </div>
+          <div class="pipe-step">
+            <div class="n">03</div>
+            <div class="t" data-i18n="fwd.pipe.3t">指标映射</div>
+            <div class="d" data-i18n="fwd.pipe.3d">(I,J) → (κ,κ′,R) 并检 Hermiticity</div>
+          </div>
+          <div class="pipe-step">
+            <div class="n">04</div>
+            <div class="t" data-i18n="fwd.pipe.4t">写出 IFC2</div>
+            <div class="d" data-i18n="fwd.pipe.4d">表头 + 3×3×nat×nat 块，单位换算</div>
+          </div>
         </div>
-        <div class="pipe-step">
-          <div class="n">03</div>
-          <div class="t">指标映射</div>
-          <div class="d">(I,J) → (κ,κ′,R) 并检 Hermiticity</div>
-        </div>
-        <div class="pipe-step">
-          <div class="n">04</div>
-          <div class="t">写出 IFC2</div>
-          <div class="d">表头 + 3×3×nat×nat 块，单位换算</div>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <div class="grid">
-      <section class="panel" id="fc2Panel">
-        <h3>① FC2 文件接口</h3>
-        <div class="hint">
-          只接受文件上传（力常数数据量大，不支持粘贴）。
-          格式：首行 <code>N  N</code>，随后每对 <code>i j</code> + 3×3 矩阵。
+      <div class="grid">
+        <section class="panel" id="fc2Panel">
+          <h3 data-i18n="fwd.panel1.h">① FC2 文件接口</h3>
+          <div class="hint" data-i18n-html="fwd.panel1.hint">
+            只接受文件上传（力常数数据量大，不支持粘贴）。 格式：首行 <code>N N</code>，随后每对
+            <code>i j</code> + 3×3 矩阵。
+          </div>
+          <div class="dropzone" id="fc2Drop">
+            <label class="file-btn">
+              <span data-i18n="fwd.choose">选择 FC2 文件</span>
+              <input type="file" id="fc2File" accept=".fc2,.txt,.dat,*" />
+            </label>
+            <span class="drop-hint" data-i18n="fwd.drop">拖拽 FC2 文件到此处，或点击选择</span>
+            <span class="file-name" id="fc2FileName" data-i18n="fwd.noFile">未选择</span>
+          </div>
+          <label class="field-label" data-i18n="fwd.metaLabel">文件摘要 / 预览（只读）</label>
+          <textarea
+            id="fc2Meta"
+            readonly
+            data-i18n-placeholder="fwd.metaPlaceholder"
+            placeholder="上传后显示原子数、块数与前几行…"
+          ></textarea>
+          <div class="btn-row">
+            <button type="button" class="btn ghost" id="btnLoadSample" data-i18n="fwd.sample">
+              载入合成样例 FC2
+            </button>
+            <button
+              type="button"
+              class="btn ghost"
+              id="btnLoadSampleHeader"
+              data-i18n="fwd.sampleHeader"
+            >
+              载入合成表头样例
+            </button>
+          </div>
+          <div class="sample-links">
+            <a href="samples/sample_fc2_2atom_2x2x2.txt" download data-i18n="fwd.sampleDownload"
+              >下载样例 FC2</a
+            >
+            <a
+              href="samples/sample_ifc2_header_2atom.txt"
+              download
+              data-i18n="fwd.sampleHeaderDownload"
+              >下载样例表头</a
+            >
+          </div>
+        </section>
+
+        <section class="panel" id="headerPanel">
+          <h3 data-i18n="fwd.panel2.h">② IFC2 表头接口</h3>
+          <div class="hint" data-i18n-html="fwd.panel2.hint">
+            粘贴 QE ifc2 的<strong>表头部分</strong>（ntyp/nat/ibrav、物种、原子位置、 T/F；若
+            <code>T</code> 则再含 <strong>ε∞ 与 Born Z*</strong>）。
+            <strong>ibrav≠0 不要求晶格矢量</strong>；<code>F</code> 时表头在 T/F 行结束。 不含
+            <code>n1 n2 n3</code> 网格行，也不含力常数块。
+          </div>
+          <label class="field-label" for="headerInput" data-i18n="fwd.headerLabel">表头文本</label>
+          <textarea
+            id="headerInput"
+            spellcheck="false"
+            data-i18n-placeholder="fwd.headerPlaceholder"
+            placeholder="在此粘贴 ifc2 表头…"
+          ></textarea>
+          <div class="btn-row">
+            <label class="file-btn small">
+              <span data-i18n="fwd.uploadFull">上传完整 ifc2 提取表头</span>
+              <input type="file" id="ifc2HeaderFile" accept=".fc,.ifc2,.txt,.dat,*" />
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel" style="margin-top: 16px">
+        <h3 data-i18n="fwd.opt.h">转换选项</h3>
+        <div class="hint" data-i18n="fwd.opt.hint">
+          超胞尺寸可留空自动分解；原子排序默认 auto（按 Hermiticity 选择）。
         </div>
-        <div class="file-row">
-          <label class="file-btn">
-            选择 FC2 文件
-            <input type="file" id="fc2File" accept=".fc2,.txt,.dat,*" />
+        <div class="controls">
+          <div>
+            <label class="field-label" for="dimsInput" data-i18n="fwd.dims.label"
+              >超胞 n1 n2 n3（空格分隔，空=自动）</label
+            >
+            <input
+              type="text"
+              id="dimsInput"
+              data-i18n-placeholder="fwd.dims.placeholder"
+              placeholder="例如 4 4 4"
+            />
+          </div>
+          <div>
+            <label class="field-label" for="convSelect" data-i18n="fwd.conv.label"
+              >超胞原子排序</label
+            >
+            <select id="convSelect">
+              <option value="auto" selected data-i18n="fwd.conv.auto">auto（推荐）</option>
+              <option value="basis-outer" data-i18n="fwd.conv.basis">basis-outer（phonopy）</option>
+              <option value="cell-outer" data-i18n="fwd.conv.cell">cell-outer</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="unitFactor" data-i18n="fwd.unit.label"
+              >单位因子 eV/Å²→Ry/bohr²</label
+            >
+            <input type="text" id="unitFactor" value="0.020581716639325204" />
+          </div>
+        </div>
+        <div class="checks">
+          <label
+            ><input type="checkbox" id="asrCheck" />
+            <span data-i18n="fwd.asr.label">强制声学和规则（ASR 修正）</span></label
+          >
+          <label class="asr-method">
+            <span data-i18n="fwd.asr.methodLabel">ASR 方法</span>
+            <select id="asrMethod" disabled>
+              <option value="symmetric" selected data-i18n="fwd.asr.symmetric">
+                symmetric（保 Hermiticity，推荐）
+              </option>
+              <option value="simple" data-i18n="fwd.asr.simple">
+                simple（仅改 on-site，等价 QE）
+              </option>
+            </select>
           </label>
-          <span class="file-name" id="fc2FileName">未选择</span>
         </div>
-        <label class="field-label">文件摘要 / 预览（只读）</label>
-        <textarea id="fc2Meta" readonly placeholder="上传后显示原子数、块数与前几行…"></textarea>
+        <div class="controls">
+          <div>
+            <label class="field-label" for="outName" data-i18n="fwd.outname.label"
+              >输出文件名</label
+            >
+            <input type="text" id="outName" value="FORCE_CONSTANTS_ifc2.fc" />
+          </div>
+        </div>
         <div class="btn-row">
-          <button type="button" class="btn ghost" id="btnLoadSample">载入合成样例 FC2</button>
-          <button type="button" class="btn ghost" id="btnLoadSampleGaN">载入 GaN 表头样例</button>
+          <button
+            type="button"
+            class="btn primary"
+            id="btnConvert"
+            disabled
+            data-i18n="fwd.btn.convert"
+          >
+            执行转换
+          </button>
+          <button type="button" class="btn danger" id="btnCancel" hidden data-i18n="fwd.btn.cancel">
+            取消
+          </button>
+          <button type="button" class="btn" id="btnDownload" disabled data-i18n="fwd.btn.download">
+            下载 ifc2 文件
+          </button>
+          <button type="button" class="btn" id="btnCopy" disabled data-i18n="fwd.btn.copy">
+            复制输出
+          </button>
+          <button type="button" class="btn ghost" id="btnClear" data-i18n="fwd.btn.clear">
+            清空
+          </button>
         </div>
       </section>
 
-      <section class="panel" id="headerPanel">
-        <h3>② IFC2 表头接口</h3>
-        <div class="hint">
-          粘贴 QE ifc2 的<strong>表头部分</strong>（ntyp/nat/ibrav、物种、原子位置、
-          T/F；若 <code>T</code> 则再含 <strong>ε∞ 与 Born Z*</strong>）。
-          <strong>ibrav≠0 不要求晶格矢量</strong>；<code>F</code> 时表头在 T/F 行结束。
-          不含 <code>n1 n2 n3</code> 网格行，也不含力常数块。
+      <section class="status" id="statusSection">
+        <h3 data-i18n="status.h">转换状态</h3>
+        <div class="kpis" id="kpis">
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.n">超胞原子</div>
+            <div class="v" id="kpiN">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.nat">原胞原子 nat</div>
+            <div class="v" id="kpiNat">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.dims">超胞尺寸</div>
+            <div class="v" id="kpiDims">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.conv">原子排序</div>
+            <div class="v" id="kpiConv">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.herm">Hermiticity 误差</div>
+            <div class="v" id="kpiHerm">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.asr">最大 |ASR|</div>
+            <div class="v" id="kpiAsr">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.lines">输出行数</div>
+            <div class="v" id="kpiLines">—</div>
+          </div>
+          <div class="kpi">
+            <div class="k" data-i18n="kpi.time">耗时</div>
+            <div class="v" id="kpiTime">—</div>
+          </div>
         </div>
-        <label class="field-label" for="headerInput">表头文本</label>
-        <textarea id="headerInput" spellcheck="false" placeholder="在此粘贴 ifc2 表头…"></textarea>
+        <div class="log" id="log" data-i18n="msg.readyFwd">等待输入…</div>
       </section>
-    </div>
 
-    <section class="panel" style="margin-top:16px">
-      <h3>转换选项</h3>
-      <div class="hint">超胞尺寸可留空自动分解；原子排序默认 auto（按 Hermiticity 选择）。</div>
-      <div class="controls">
-        <div>
-          <label class="field-label" for="dimsInput">超胞 n1 n2 n3（空格分隔，空=自动）</label>
-          <input type="text" id="dimsInput" placeholder="例如 4 4 4" />
+      <section class="panel" style="margin-top: 16px">
+        <h3 data-i18n="fwd.preview.h">IFC2 输出预览</h3>
+        <div class="hint" data-i18n="fwd.preview.hint">
+          完整文件请点「下载 ifc2 文件」。预览仅显示开头若干行。
         </div>
-        <div>
-          <label class="field-label" for="convSelect">超胞原子排序</label>
-          <select id="convSelect">
-            <option value="auto" selected>auto（推荐）</option>
-            <option value="basis-outer">basis-outer</option>
-            <option value="cell-outer">cell-outer</option>
-          </select>
-        </div>
-        <div>
-          <label class="field-label" for="unitFactor">单位因子 eV/Å²→Ry/bohr²</label>
-          <input type="text" id="unitFactor" value="0.020581716639325204" />
-        </div>
-      </div>
-      <div class="checks">
-        <label><input type="checkbox" id="asrCheck" /> 强制声学和规则（ASR，simple：只改对角 R=0 使 Σ<sub>κ′,R</sub>Φ(κ,κ′;R)=0）</label>
-      </div>
-      <div class="btn-row">
-        <button type="button" class="btn primary" id="btnConvert" disabled>执行转换</button>
-        <button type="button" class="btn" id="btnDownload" disabled>下载 ifc2 文件</button>
-        <button type="button" class="btn ghost" id="btnClear">清空</button>
-      </div>
-    </section>
+        <textarea id="outputPreview" readonly spellcheck="false"></textarea>
+      </section>
 
-    <section class="status" id="statusSection">
-      <h3>转换状态</h3>
-      <div class="kpis" id="kpis">
-        <div class="kpi"><div class="k">超胞原子</div><div class="v" id="kpiN">—</div></div>
-        <div class="kpi"><div class="k">原胞原子 nat</div><div class="v" id="kpiNat">—</div></div>
-        <div class="kpi"><div class="k">超胞尺寸</div><div class="v" id="kpiDims">—</div></div>
-        <div class="kpi"><div class="k">原子排序</div><div class="v" id="kpiConv">—</div></div>
-        <div class="kpi"><div class="k">Hermiticity 误差</div><div class="v" id="kpiHerm">—</div></div>
-        <div class="kpi"><div class="k">最大 |ASR|</div><div class="v" id="kpiAsr">—</div></div>
-        <div class="kpi"><div class="k">输出行数</div><div class="v" id="kpiLines">—</div></div>
-        <div class="kpi"><div class="k">耗时</div><div class="v" id="kpiTime">—</div></div>
-      </div>
-      <div class="log" id="log">等待输入…</div>
-    </section>
-
-    <section class="panel" style="margin-top:16px">
-      <h3>IFC2 输出预览</h3>
-      <div class="hint">完整文件请点「下载 ifc2 文件」。预览仅显示开头若干行。</div>
-      <textarea id="outputPreview" readonly spellcheck="false"></textarea>
-    </section>
-
-    <div class="format-cards">
-      <div class="card">
-        <h3>FC2 文本格式（输入）</h3>
-        <pre>256  256
+      <div class="format-cards">
+        <div class="card">
+          <h3 data-i18n="fwd.card1.h">FC2 文本格式（输入）</h3>
+          <pre>
+256  256
 1 1
     17.364676450052734    -0.000000000000000     0.000000000000000
     -0.000000000000000    17.364676450052695    -0.000000000000001
@@ -172,30 +301,36 @@
     ...
 256 256
     ...（共 N×N 块，单位 eV/Å²）</pre>
-      </div>
-      <div class="card">
-        <h3>IFC2 / .fc 格式（输出）</h3>
-        <pre>  ntyp  nat ibrav  celldm(1:6)
+        </div>
+        <div class="card">
+          <h3 data-i18n="fwd.card2.h">IFC2 / .fc 格式（输出）</h3>
+          <pre>
+  ntyp  nat ibrav  celldm(1:6)
+  [ibrav=0] 3 lines of lattice vectors
   物种行 × ntyp
   原子行 × nat   (τ 以 alat 为单位)
   T / F                 ← lrigid
   [若 T] ε∞ 3×3         ← 介电张量，不是晶格
   [若 T] Z*：nat×(索引+3×3)
-  [ibrav≠0：无晶格行；晶格由 celldm 定义]
   n1  n2  n3
   a  b  s  s'
   R1 R2 R3  value
   ...（3×3×nat×nat 块，单位 Ry/bohr²）</pre>
+        </div>
       </div>
+
+      <footer class="site">
+        <span data-i18n="footer.local"
+          >本地纯前端计算 · 不上传数据 · 适用于 phonopy FORCE_CONSTANTS / phono3py
+          FORCE_CONSTANTS_2ND → QE ifc2</span
+        ><br />
+        <a href="ifc2_to_fc2.html" data-i18n="footer.revLink">反向转换见 IFC2 → FC2</a>
+      </footer>
     </div>
 
-    <footer class="site">
-      本地纯前端计算 · 不上传数据 · 适用于 phonopy FORCE_CONSTANTS / phono3py FORCE_CONSTANTS_2ND → QE ifc2<br />
-      反向转换见 <a href="ifc2_to_fc2.html">IFC2 → FC2</a>
-    </footer>
-  </div>
-
-  <script src="converter.js"></script>
-  <script src="app.js"></script>
-</body>
+    <script src="core.js"></script>
+    <script src="converter.js"></script>
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+  </body>
 </html>

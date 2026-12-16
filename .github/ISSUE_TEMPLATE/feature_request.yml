@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a new format, option, UI improvement, or documentation change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to do, and what is missing or inconvenient today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Area
+      options:
+        - label: FC2 → IFC2
+        - label: IFC2 → FC2
+        - label: CLI
+        - label: Browser UI / i18n
+        - label: Documentation / tests
